@@ -1,0 +1,150 @@
+# Input binding required by Azure Functions TimerTrigger
+param($Timer)
+
+# Parameters
+$storageAccount = "stdavdxdrivecleanup"
+$fileShare      = "avd-share"
+$cutoffHours    = 24
+$clientId       = "63ea8ce0-809c-485b-8979-baca4d7a9758"
+
+# 1. Zero-Dependency Token Acquisition via User-Assigned Managed Identity
+function Get-ManagedIdentityToken {
+    param(
+        [string]$resource,
+        [string]$userAssignedClientId
+    )
+    
+    if (-not $env:IDENTITY_ENDPOINT -or -not $env:IDENTITY_HEADER) {
+        throw "Managed Identity environment variables are missing on this Function App."
+    }
+    
+    $tokenUrl = "$($env:IDENTITY_ENDPOINT)?api-version=2019-08-01&resource=$([System.Uri]::EscapeDataString($resource))&client_id=$([System.Uri]::EscapeDataString($userAssignedClientId))"
+    $headers = @{ "X-Identity-Header" = $env:IDENTITY_HEADER }
+    
+    try {
+        $response = Invoke-RestMethod -Method Get -Uri $tokenUrl -Headers $headers -ErrorAction Stop
+        return $response.access_token
+    } catch {
+        $errDetail = $_.ErrorDetails.Message
+        throw "Failed to acquire Managed Identity token: $($_.Exception.Message) | Details: $errDetail"
+    }
+}
+
+# Acquire token for Azure Storage File services
+$tokenResource = "https://storage.azure.com"
+$bearerToken = Get-ManagedIdentityToken -resource $tokenResource -userAssignedClientId $clientId
+
+# Helper Functions
+function Escape-PathSegments {
+    param([string]$p)
+    if ([string]::IsNullOrEmpty($p)) { return "" }
+    return (($p -split '/') | ForEach-Object { [System.Uri]::EscapeDataString($_) }) -join '/'
+}
+
+function Invoke-FileList {
+    param([string]$dirPath, [string]$marker)
+    
+    $base = "https://$storageAccount.file.core.windows.net/$($fileShare.Trim('/'))"
+    if (-not [string]::IsNullOrEmpty($dirPath)) {
+        $escaped = Escape-PathSegments -p $dirPath
+        if (-not [string]::IsNullOrEmpty($escaped)) { $base += "/$escaped" }
+    }
+    
+    # include=Timestamps is required by Azure Files REST API to return Last-Modified in list results
+    $query = "restype=directory&comp=list&include=Timestamps"
+    if (-not [string]::IsNullOrEmpty($marker)) { $query += "&marker=$([System.Uri]::EscapeDataString($marker))" }
+    $url = "$base`?$query"
+    
+    $h = @{
+        "Authorization"            = "Bearer $bearerToken"
+        "x-ms-version"             = "2023-08-03"
+        "x-ms-date"                = (Get-Date).ToUniversalTime().ToString("R")
+        "x-ms-file-request-intent" = "backup"
+        "Accept"                   = "application/xml"
+    }
+    
+    try {
+        $raw = Invoke-RestMethod -Method Get -Uri $url -Headers $h -ErrorAction Stop
+        if ($raw -is [System.Xml.XmlDocument]) {
+            return $raw
+        }
+        $clean = ([string]$raw).Trim() -replace "^ï»¿", "" -replace "^[^<]+", ""
+        return [xml]$clean
+    } catch {
+        Write-Error "Failed to list directory '$dirPath': $($_.Exception.Message)"
+        return $null
+    }
+}
+
+function Remove-AzureFile {
+    param([string]$filePath)
+    
+    $escapedPath = Escape-PathSegments -p $filePath
+    $url = "https://$storageAccount.file.core.windows.net/$fileShare/$escapedPath"
+    $h = @{
+        "Authorization"            = "Bearer $bearerToken"
+        "x-ms-version"             = "2023-08-03"
+        "x-ms-date"                = (Get-Date).ToUniversalTime().ToString("R")
+        "x-ms-file-request-intent" = "backup"
+    }
+    
+    try {
+        Invoke-RestMethod -Method Delete -Uri $url -Headers $h -ErrorAction Stop
+        Write-Information "DELETED: $filePath" -InformationAction Continue
+    } catch {
+        Write-Error "Failed to delete ${filePath}. Error: $($_.Exception.Message)"
+    }
+}
+
+# Main Execution Loop
+$cutoffUtc = (Get-Date).ToUniversalTime().AddHours(-1 * [int]$cutoffHours)
+Write-Information "Starting Cleanup Routine. Cutoff Threshold UTC: $($cutoffUtc.ToString('u'))" -InformationAction Continue
+
+$stack = New-Object System.Collections.Generic.Stack[string]
+$stack.Push("") 
+
+while ($stack.Count -gt 0) {
+    $dir = $stack.Pop()
+    $marker = ""
+    Write-Information "Scanning directory: '/$dir'" -InformationAction Continue
+    
+    do {
+        $xml = Invoke-FileList -dirPath $dir -marker $marker
+        if (-not $xml) { break }
+        
+        # Explicitly select Directory nodes via XPath
+        $dirNodes = $xml.SelectNodes("//Entries/Directory")
+        if ($dirNodes) {
+            foreach ($d in $dirNodes) {
+                $dirName = $d.SelectSingleNode("Name").InnerText
+                $child = if ([string]::IsNullOrEmpty($dir)) { $dirName } else { "$dir/$dirName" }
+                $stack.Push($child)
+            }
+        }
+        
+        # Explicitly select File nodes via XPath
+        $fileNodes = $xml.SelectNodes("//Entries/File")
+        if ($fileNodes) {
+            foreach ($f in $fileNodes) {
+                $fileName = $f.SelectSingleNode("Name").InnerText
+                $fullPath = if ([string]::IsNullOrEmpty($dir)) { $fileName } else { "$dir/$fileName" }
+                $lmNode   = $f.SelectSingleNode("Properties/Last-Modified")
+                
+                if ($lmNode -and -not [string]::IsNullOrEmpty($lmNode.InnerText)) {
+                    $parsedUtc = [DateTime]::Parse($lmNode.InnerText).ToUniversalTime()
+                    if ($parsedUtc -lt $cutoffUtc) {
+                        Remove-AzureFile -filePath $fullPath
+                    }
+                } else {
+                    Write-Warning "No Last-Modified timestamp returned for: $fullPath"
+                }
+            }
+        }
+        
+        $nextMarkerNode = $xml.SelectSingleNode("//NextMarker")
+        $marker = if ($nextMarkerNode -and -not [string]::IsNullOrEmpty($nextMarkerNode.InnerText)) { $nextMarkerNode.InnerText.Trim() } else { "" }
+        
+    } while (-not [string]::IsNullOrEmpty($marker))
+}
+
+Write-Information "Cleanup Routine Finished." -InformationAction Continue
