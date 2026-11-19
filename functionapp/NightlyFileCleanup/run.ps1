@@ -2,10 +2,10 @@
 param($Timer)
 
 # Parameters
-$storageAccount = "stdavdxdrivecleanup"
-$fileShare      = "avd-share"
-$cutoffHours    = 24
-$clientId       = "63ea8ce0-809c-485b-8979-baca4d7a9758"
+$storageAccount = $env:TARGET_STORAGE_ACCOUNT
+$fileShare      = $env:TARGET_FILE_SHARE
+$cutoffHours    = [int]$env:TARGET_CUTOFF_HOURS
+$clientId       = $env:UAMI_CLIENT_ID
 
 # 1. Zero-Dependency Token Acquisition via User-Assigned Managed Identity
 function Get-ManagedIdentityToken {
