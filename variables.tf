@@ -46,8 +46,8 @@ variable "rg_cleanup" {
   description = "Name of the Resource group in which to deploy cleanup resources"
 }
 
-variable "hub_dns_zone_rg" {
-  description = "The resource group for the hub DNS zone"
+variable "dns_zone_rg" {
+  description = "The resource group for the DNS zone"
 }
 
 variable "log_analytics_workspace_name" {
