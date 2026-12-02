@@ -9,15 +9,18 @@ Adds a fully private, automated Azure Function App (PowerShell 7.4 on an Elastic
 
 - **New `modules/cleanup` Module:**
   - **Compute & Identity:** Provisions a User-Assigned Managed Identity (`id-func-xdrivecleanup-*`), an Elastic Premium `EP1` Windows App Service Plan, and a `PowerShell 7.4` Function App (`func-xdrivecleanup-*`) configured with `WEBSITE_RUN_FROM_PACKAGE = 1` and VNet-all outbound routing.
-  - **Private Networking & DNS:** Provisions a locked-down backend utility storage account (`public_network_access_enabled = false`) with private endpoints for `blob`, `file`, `queue`, and `table`, plus an inbound sites private endpoint for the Function App. Links the required `privatelink.*` zones to the AVD spoke VNet.
+  - **Private Networking & DNS:** Provisions a locked-down backend utility storage account (`public_network_access_enabled = false`) with private endpoints for `blob`, `file`, `queue`, and `table`, plus an inbound `sites` private endpoint for the Function App. Links the required `privatelink.*` zones to the AVD spoke VNet.
   - **RBAC & Monitoring:** Grants `Storage File Data Privileged Contributor` on the Partners storage account and `Blob`/`Queue`/`Table` data roles on the backend storage account to the User-Assigned Managed Identity. Connects Application Insights to the existing centralized Log Analytics Workspace in the management subscription.
-  - **Automated Zip Packaging (`functionapp/`):** Uses `archive_file` and `zip_deploy_file` to package and deploy the zero-dependency `NightlyFileCleanup` timer trigger (`0 0 2 * * * UTC`), which authenticates via Managed Identity REST tokens and queries Azure Files with `include=Timestamps`.
+  - **Automated Zip Packaging (`functionapp/`):** Uses `archive_file` and `zip_deploy_file` to package and deploy the zero-dependency `NightlyFileCleanup` timer trigger (`0 0 2 * * *` UTC), which authenticates via Managed Identity REST tokens and queries Azure Files with `include=Timestamps`.
 - **Network & DNS Updates (`modules/network`):**
-  - Splits the existing `/26` session-host subnet range in Pre-Prod (`100.64.65.0/27`) and Prod (`100.64.68.0/27`) to carve out a dedicated `/27` delegated subnet (`Microsoft.Web/serverfarms`) for Function App outbound VNet integration.
+  - Splits the existing `/26` session-host subnet range in Pre-Prod (`100.64.65.0/27`) and Prod (`100.64.68.0/27`) to carve out a dedicated `/27` delegated subnet (`Microsoft.Web/serverFarms`) for Function App outbound VNet integration.
   - Creates the missing Hub Private DNS Zones (`privatelink.queue.core.windows.net`, `privatelink.table.core.windows.net`, and `privatelink.azurewebsites.net`) in `modules/network/dnszone/dns_zones.tf`.
+- **Storage Updates (`modules/storage`):**
+  - Updates `azurerm_private_dns_zone_virtual_network_link.filelink` in `afstorage.tf` to use `private_dns_zone_id` for `azurerm` v4.x provider compatibility, and exports Partners storage account outputs in `output.tf`.
 - **Root Configuration & Hygiene:**
-  - Wires `module "cleanup"` into `main.tf`, targeting the Partners storage account shares (`avd-share`).
-  - Renames variables .tf to variables.tf, updates terraform-pre-prod.tfvars and terraform-prod.tfvars, and ignores modules/cleanup/builds/ in .gitignore.
+  - Wires `module "cleanup"` into `main.tf`, targeting the Partners storage account shares (`avd-share` and partner shares).
+  - Updates `terraform-pre-prod.tfvars` and `terraform-prod.tfvars`, and ignores `modules/cleanup/builds/` in `.gitignore`.
+
 
 ## Cleanup module directory and file structure
 ```text
