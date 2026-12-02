@@ -8,7 +8,37 @@ variable "location_short" {
 }
 
 variable "prefix" {
-  type = string
+  type        = string
+  description = "Prefix of the name under 5 characters"
+  validation {
+    condition     = length(var.prefix) < 5 && lower(var.prefix) == var.prefix
+    error_message = "The prefix value must be lowercase and < 4 chars."
+  }
+}
+
+variable "hub_subscription_id" {
+  type        = string
+  description = "Hub Subscription id"
+}
+
+variable "spoke_subscription_id" {
+  type        = string
+  description = "Spoke Subscription id"
+}
+
+variable "identity_subscription_id" {
+  type        = string
+  description = "identity Subscription id"
+}
+
+variable "connectivity_subscription_id" {
+  type        = string
+  description = "Connectivity Subscription id"
+}
+
+variable "management_subscription_id" {
+  type        = string
+  description = "Management Subscription id"
 }
 
 variable "rg_cleanup" {
@@ -56,6 +86,11 @@ variable "tags" {
     ManagedBy = "<Email address>"                            # To be filled
     TaggingVersion = "<v*.*>"                                # To be filled
   }
+}
+
+variable "tenant_id" {
+  type        = string
+  description = "Tenant id"
 }
 
 variable "partners_storage_account_id" {
