@@ -111,7 +111,7 @@ resource "azurerm_windows_function_app" "cleanup_func" {
     "AzureWebJobsStorage__credential"          = "managedidentity"
     "AzureWebJobsStorage__clientId"            = azurerm_user_assigned_identity.func_uami.client_id
     "WEBSITE_CONTENTAZUREFILECONNECTIONSTRING" = azurerm_storage_account.func_backend.primary_connection_string
-    "WEBSITE_CONTENTSHARE"                     = lower("func-xdrivecleanup-${var.prefix}-${var.location_short}-001")
+    "WEBSITE_CONTENTSHARE"                     = lower("func-filesharecleanup-${var.prefix}-${var.location_short}-001")
     "WEBSITE_CONTENTAZUREFILE_ACCOUNTNAME"     = azurerm_storage_account.func_backend.name
     "WEBSITE_CONTENTAZUREFILE_CLIENTID"        = azurerm_user_assigned_identity.func_uami.client_id
     "WEBSITE_CONTENTAZUREFILE_CREDENTIAL"      = "managedidentity"
