@@ -1,18 +1,21 @@
-# ---------------------------------------------------------------------------
-# Data Sources: Reference Existing AVD Infrastructure
-# ---------------------------------------------------------------------------
-data "azurerm_virtual_network" "avd_vnet" {
-  name                = var.vnet_name
-  resource_group_name = var.vnet_rg_name
+data "azurerm_private_dns_zone" "dns_zones" {
+  for_each            = local.dns_zones
+  provider            = azurerm.connectivity
+  name                = each.value
+  resource_group_name = var.dns_zone_rg
 }
 
-data "azurerm_subnet" "pe_subnet" {
-  name                 = var.pe_subnet_name
-  virtual_network_name = data.azurerm_virtual_network.avd_vnet.name
-  resource_group_name  = var.vnet_rg_name
+# ---------------------------------------------------------------------------
+# Package PowerShell Function Code into a Zip
+# ---------------------------------------------------------------------------
+data "archive_file" "func_zip" {
+  type        = "zip"
+  source_dir  = "${path.module}/functionapp"
+  output_path = "${path.module}/builds/XDriveCleanup-${var.prefix}.zip"
 }
 
-data "azurerm_storage_account" "avd_storage" {
-  name                = var.avd_storage_account_name
-  resource_group_name = var.avd_storage_rg_name
+data "azurerm_log_analytics_workspace" "law" {
+  provider            = azurerm.management
+  name                = var.log_analytics_workspace_name
+  resource_group_name = var.log_analytics_workspace_rg
 }
