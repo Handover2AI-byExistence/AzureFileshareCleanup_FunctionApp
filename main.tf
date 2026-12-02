@@ -35,7 +35,7 @@ resource "azurerm_private_endpoint" "func_backend_pe" {
 
   private_dns_zone_group {
     name                 = "dns-${each.key}-${var.prefix}-funcbackend"
-    private_dns_zone_ids = [data.azurerm_private_dns_zone.hub_zones[each.key].id]
+    private_dns_zone_ids = [data.azurerm_private_dns_zone.dns_zones[each.key].id]
   }
 }
 
@@ -56,7 +56,7 @@ resource "azurerm_private_endpoint" "func_sites_pe" {
 
   private_dns_zone_group {
     name                 = "dns-sites-${var.prefix}-func"
-    private_dns_zone_ids = [data.azurerm_private_dns_zone.hub_zones["sites"].id]
+    private_dns_zone_ids = [data.azurerm_private_dns_zone.dns_zones["sites"].id]
   }
 }
 
