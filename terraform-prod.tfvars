@@ -32,3 +32,4 @@ log_analytics_workspace_rg   = "Fill the value here"          # Name of Resource
 target_storage_account_id   = "Fill the value here"           # Resource ID of the target storage account (where is to be performed)"
 target_storage_account_name = "Fill the value here"           # Name of the target storage account (where cleanup is to be performed)
 target_file_share_names     = ["Fill the value(s) here"]      # Names of the target file share (where cleanup is to be performed)
+cutoff_hours                = 24                              # Delete files not modified within this many hours
