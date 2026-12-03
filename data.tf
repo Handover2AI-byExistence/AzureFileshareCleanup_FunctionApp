@@ -10,8 +10,8 @@ data "azurerm_private_dns_zone" "dns_zones" {
 # ---------------------------------------------------------------------------
 data "archive_file" "func_zip" {
   type        = "zip"
-  source_dir  = "${path.module}/functionapp"
-  output_path = "${path.module}/builds/XDriveCleanup-${var.prefix}.zip"
+  source_dir  = "./functionapp"
+  output_path = "./builds/ShareCleanup-${var.prefix}.zip"
 }
 
 data "azurerm_log_analytics_workspace" "law" {
