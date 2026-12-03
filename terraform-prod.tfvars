@@ -9,7 +9,7 @@ white_list_ip = ["0.0.0.0"]                        # optional for access to brow
 
 hub_vnet            = "mg-vz-hub-westeurope"       # hub connectivity vnet name 
 hub_connectivity_rg = "mg-vz-connectivity"         # hub connectivity subscription network resource group
-hub_dns_zone_rg     = "rg-private-dns-prd-euw-001" # private DNS zones resource group name
+
 
 spoke_subscription_id         = "Fill the value here" # subscription where AVD resources will be deployed
 hub_subscription_id           = "Fill the value here" # subscription where hub resources are deployed (If you are using a single subscription for hub and spoke, use the same subscription id as spoke_subscription_id)
@@ -20,22 +20,19 @@ management_subscription_id    = "Fill the value here" # subscription where manag
 principal_id      = "Fill the value here"
 tenant_id         = "Fill the value here"
 
-# Network Objects
-vnet      = "vnet-shs"      #vnet-shs-<azure region>-<prefix>-<nnn> Virtual Network
-snet      = "snet-shs"      #snet-shs-<azure region>-<prefix>-<nnn> Subnet
-func_snet = "snet-shs-func" #snet-shs-func-<azure region>-<prefix>-<nnn> Function App Subnet"
-pesnet    = "pesnet-shs"    #snet-shs-<azure region>-<prefix>-<nnn> Private Endpoint Subnet
 
 # Needed
-func_subnet_range = ["100.64.68.32/27"] # change to your cidr for the functionapp spoke subnet to be created
-rg_network     = "Fill the value here"          # Resource group of VNet, where dedicated subnet for function app can be created
-rg_cleanup     = "cleanup"                      # rg-avd-<azure Region>-<prefix>-cleanup
-rg_stor        = "storage"   
+virtual_network_id = "Fill the value here"          # Id of the VNet, where dedicated subnet for function app can be created, where private DNS zones will be linked
+pesubnet_id        = "Fill in the value here"       # Id of the private endpoint subnet, where function app private endpoints will be created
+func_subnet_range  = ["Fill the value here"]        # IP range for dedicated subnet of function app
+func_snet          = "snet-[Fill the value here]"   # Name for dedicated subnet of function app
+rg_network         = "Fill the value here"          # Resource group of VNet, where dedicated subnet for function app can be created
+rg_cleanup         = "cleanup"                      # rg-avd-<azure Region>-<prefix>-cleanup
+rg_stor            = "storage"   
+dns_zone_rg        = "Fill the value here"          # Private DNS zones resource group name
 
 # Monitoring Objects
 log_analytics_workspace_name = "mg-vz-la"
 log_analytics_workspace_rg   = "mg-vz-mgmt"
 
-virtual_network_id = "" # Id of the VNet 
 subnet_id          = ""
-pesubnet_id        = ""
