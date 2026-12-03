@@ -24,15 +24,23 @@ Adds a fully private, automated Azure Function App (PowerShell 7.4 on an Elastic
 
 ## Cleanup module directory and file structure
 ```text
-modules/cleanup/
+root
+├── .gitignore
+├── CODE_OF_CONDUCT.md
+├── CONTRIBUTING.md
+├── LICENSE
+├── README.md
+├── backend-prod.tfvars
 ├── data.tf
 ├── dns.tf
 ├── locals.tf
 ├── main.tf
 ├── monitoring.tf
+├── network.tf
 ├── provider.tf
 ├── rbac.tf
 ├── rg.tf
+├── terraform-prod.tfvars
 ├── variables.tf
 └── functionapp/
     ├── host.json
@@ -42,3 +50,17 @@ modules/cleanup/
         ├── function.json
         ├── README.md
         └── run.ps1
+```
+---
+
+## 🤝 Contributing
+Please read [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines on how to contribute.  
+We expect all contributors to follow our [Code of Conduct](CODE_OF_CONDUCT.md).
+
+---
+
+## ✍️ Author
+Created and maintained by **Handover2AI-byExistence**.   
+If you find this useful, feel free to star ⭐ the repo or open issues for improvements.
+
+---
