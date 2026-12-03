@@ -1,5 +1,5 @@
 resource "azurerm_user_assigned_identity" "func_uami" {
-  name                = "id-func-filesharecleanup-${var.prefix}-${var.location_short}-001"
+  name                = "id-func-sharecleanup-${var.prefix}-${var.location_short}-001"
   location            = azurerm_resource_group.cleanup_rg.location
   resource_group_name = azurerm_resource_group.cleanup_rg.name
   tags                = local.lower_case_tags
@@ -62,7 +62,7 @@ resource "azurerm_private_endpoint" "func_sites_pe" {
 
 # Elastic Premium Service Plan
 resource "azurerm_service_plan" "func_plan" {
-  name                = "asp-func-xdrivecleanup-${var.prefix}-${var.location_short}-001"
+  name                = "asp-func-sharecleanup-${var.prefix}-${var.location_short}-001"
   resource_group_name = azurerm_resource_group.cleanup_rg.name
   location            = azurerm_resource_group.cleanup_rg.location
   os_type             = "Windows"
@@ -72,14 +72,14 @@ resource "azurerm_service_plan" "func_plan" {
 
 # Azure Function App
 resource "azurerm_windows_function_app" "cleanup_func" {
-  name                          = "func-xdrivecleanup-${var.prefix}-${var.location_short}-001"
+  name                          = "func-sharecleanup-${var.prefix}-${var.location_short}-001"
   resource_group_name           = azurerm_resource_group.cleanup_rg.name
   location                      = azurerm_resource_group.cleanup_rg.location
   service_plan_id               = azurerm_service_plan.func_plan.id
   storage_account_name          = azurerm_storage_account.func_backend.name
   storage_uses_managed_identity = true
 
-  virtual_network_subnet_id = var.funcsubnet_id
+  virtual_network_subnet_id = azurerm_subnet.funcsubnet.id
   https_only                = true
 
   # Automatically packages and deploys the PowerShell script folder
@@ -111,15 +111,15 @@ resource "azurerm_windows_function_app" "cleanup_func" {
     "AzureWebJobsStorage__credential"          = "managedidentity"
     "AzureWebJobsStorage__clientId"            = azurerm_user_assigned_identity.func_uami.client_id
     "WEBSITE_CONTENTAZUREFILECONNECTIONSTRING" = azurerm_storage_account.func_backend.primary_connection_string
-    "WEBSITE_CONTENTSHARE"                     = lower("func-filesharecleanup-${var.prefix}-${var.location_short}-001")
+    "WEBSITE_CONTENTSHARE"                     = lower("func-sharecleanup-${var.prefix}-${var.location_short}-001")
     "WEBSITE_CONTENTAZUREFILE_ACCOUNTNAME"     = azurerm_storage_account.func_backend.name
     "WEBSITE_CONTENTAZUREFILE_CLIENTID"        = azurerm_user_assigned_identity.func_uami.client_id
     "WEBSITE_CONTENTAZUREFILE_CREDENTIAL"      = "managedidentity"
     "APPLICATIONINSIGHTS_CONNECTION_STRING"    = azurerm_application_insights.func_appins.connection_string
 
     # Parameters read dynamically by run.ps1
-    "TARGET_STORAGE_ACCOUNT" = var.partners_storage_account_name
-    "TARGET_FILE_SHARES"     = join(",", var.partners_file_share_names)
+    "TARGET_STORAGE_ACCOUNT" = var.target_storage_account_name
+    "TARGET_FILE_SHARES"     = join(",", var.target_file_share_names)
     "TARGET_CUTOFF_HOURS"    = tostring(var.cutoff_hours)
     "UAMI_CLIENT_ID"         = azurerm_user_assigned_identity.func_uami.client_id
   }
