@@ -46,6 +46,11 @@ variable "rg_cleanup" {
   description = "Name of the Resource group in which to deploy cleanup resources"
 }
 
+variable "rg_network" {
+  type        = string
+  description = "Name of the Resource group in which to deploy function app private endpoints"
+}
+
 variable "dns_zone_rg" {
   description = "The resource group for the DNS zone"
 }
@@ -70,9 +75,14 @@ variable "pesubnet_id" {
   description = "Resource ID of the Private Endpoint subnet"
 }
 
-variable "funcsubnet_id" {
+variable "func_subnet_range" {
+  type        = list(string)
+  description = "Address range for Function App outbound integration subnet"
+}
+
+variable "func_snet" {
   type        = string
-  description = "Resource ID of the delegated Function App outbound integration subnet"
+  description = "Name of Function App outbound integration subnet"
 }
 
 variable "tags" {
@@ -82,9 +92,9 @@ variable "tags" {
     Confidentiality = "<Confidentiality level>"              # To be filled
     CreatedBy       = "<Email address>"                      # To be filled
     CreatedWith     = "Terraform"                            # To be filled
-    #Environment     = "<DEV> or <PROD>"                     # To be filled 
-    ManagedBy = "<Email address>"                            # To be filled
-    TaggingVersion = "<v*.*>"                                # To be filled
+    #Environment    = "<DEV> or <PROD>"                      # To be filled
+    ManagedBy       = "<Email address>"                      # To be filled
+    TaggingVersion  = "<v*.*>"                               # To be filled
   }
 }
 
@@ -93,19 +103,19 @@ variable "tenant_id" {
   description = "Tenant id"
 }
 
-variable "partners_storage_account_id" {
+variable "target_storage_account_id" {
   type        = string
-  description = "Resource ID of the partners AVD storage account"
+  description = "Resource ID of the target storage account (where cleanup is to be performed)"
 }
 
-variable "partners_storage_account_name" {
+variable "target_storage_account_name" {
   type        = string
-  description = "Name of the partners AVD storage account"
+  description = "Name of the target storage account (where cleanup is to be performed)"
 }
 
-variable "partners_file_share_names" {
+variable "target_file_share_names" {
   type        = list(string)
-  description = "Names of the partners Azure File Shares (X: drive)"
+  description = "Names of the target file share (where cleanup is to be performed)
 }
 
 variable "cutoff_hours" {
