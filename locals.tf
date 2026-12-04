@@ -1,4 +1,12 @@
+resource "random_string" "func_suffix" {
+  length  = 4
+  special = false
+  upper   = false
+}
+
 locals {
+  func_app_name = "func-xdrivecleanup-${var.prefix}-${random_string.func_suffix.result}"
+
   storage_name_func    = substr(replace("stfuncfileshare${var.prefix}${var.location_short}", "-", ""), 0, 24)
   storage_subresources = toset(["blob", "file", "queue", "table"])
 
