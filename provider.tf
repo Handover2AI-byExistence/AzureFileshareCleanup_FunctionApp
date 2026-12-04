@@ -29,7 +29,7 @@ terraform {
 }
 
 provider "azurerm" {
-  partner_id = "89c34160-adsd-124d-b558-6fa65ghvv1a2"            # Sample value here. Change it according to your requirement.
+  partner_id = "89c34512-adsd-124d-b558-6fa65ghvv1a2"            # Sample value here. Change it according to your requirement.
   features {
     key_vault {
       purge_soft_deleted_secrets_on_destroy      = false
