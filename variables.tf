@@ -16,6 +16,11 @@ variable "prefix" {
   }
 }
 
+variable "allow_list_ip" {
+  type        = list(string)
+  description = "List of allowed IP Addresses"
+}
+
 variable "hub_subscription_id" {
   type        = string
   description = "Hub Subscription id"
