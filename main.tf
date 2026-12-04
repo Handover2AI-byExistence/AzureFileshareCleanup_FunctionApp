@@ -20,7 +20,7 @@ resource "azurerm_storage_account" "func_backend" {
 
 # Pre-create the Function App content share via ARM control plane (works even with public_network_access_enabled = false)
 resource "azurerm_storage_share" "func_content_share" {
-  name               = lower("func-xdrivecleanup-${var.prefix}-${var.location_short}-001")
+  name               = lower(local.func_app_name)
   storage_account_id = azurerm_storage_account.func_backend.id
   quota              = 5
 }
@@ -87,7 +87,7 @@ resource "azurerm_service_plan" "func_plan" {
 
 # Azure Function App
 resource "azurerm_windows_function_app" "cleanup_func" {
-  name                          = "func-sharecleanup-${var.prefix}-${var.location_short}-001"
+  name                          = local.func_app_name
   resource_group_name           = azurerm_resource_group.cleanup_rg.name
   location                      = azurerm_resource_group.cleanup_rg.location
   service_plan_id               = azurerm_service_plan.func_plan.id
@@ -126,7 +126,7 @@ resource "azurerm_windows_function_app" "cleanup_func" {
     "AzureWebJobsStorage__credential"          = "managedidentity"
     "AzureWebJobsStorage__clientId"            = azurerm_user_assigned_identity.func_uami.client_id
     "WEBSITE_CONTENTAZUREFILECONNECTIONSTRING" = azurerm_storage_account.func_backend.primary_connection_string
-    "WEBSITE_CONTENTSHARE"                     = lower("func-sharecleanup-${var.prefix}-${var.location_short}-001")
+    "WEBSITE_CONTENTSHARE"                     = lower(local.func_app_name)
     "WEBSITE_CONTENTAZUREFILE_ACCOUNTNAME"     = azurerm_storage_account.func_backend.name
     "WEBSITE_CONTENTAZUREFILE_CLIENTID"        = azurerm_user_assigned_identity.func_uami.client_id
     "WEBSITE_CONTENTAZUREFILE_CREDENTIAL"      = "managedidentity"
