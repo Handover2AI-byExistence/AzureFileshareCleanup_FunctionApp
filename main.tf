@@ -12,10 +12,17 @@ resource "azurerm_storage_account" "func_backend" {
   location                      = azurerm_resource_group.cleanup_rg.location
   account_tier                  = "Standard"
   account_replication_type      = "LRS"
-  public_network_access_enabled = false
+  public_network_access_enabled = true
   shared_access_key_enabled     = true
   min_tls_version               = "TLS1_2"
   tags                          = local.lower_case_tags
+}
+
+# Pre-create the Function App content share via ARM control plane (works even with public_network_access_enabled = false)
+resource "azurerm_storage_share" "func_content_share" {
+  name               = lower("func-xdrivecleanup-${var.prefix}-${var.location_short}-001")
+  storage_account_id = azurerm_storage_account.func_backend.id
+  quota              = 5
 }
 
 resource "azurerm_private_endpoint" "func_backend_pe" {
@@ -60,6 +67,14 @@ resource "azurerm_private_endpoint" "func_sites_pe" {
   }
 }
 
+resource "azurerm_storage_account_network_rules" "func_backend_fw" {
+  storage_account_id = azurerm_storage_account.func_backend.id
+  default_action     = "Deny"
+  bypass             = ["AzureServices", "Metrics", "Logging"]
+  ip_rules           = var.allow_list_ip
+  depends_on         = [azurerm_private_endpoint.func_backend_pe]
+}
+
 # Elastic Premium Service Plan
 resource "azurerm_service_plan" "func_plan" {
   name                = "asp-func-sharecleanup-${var.prefix}-${var.location_short}-001"
@@ -68,12 +83,6 @@ resource "azurerm_service_plan" "func_plan" {
   os_type             = "Windows"
   sku_name            = "EP1"
   tags                = local.lower_case_tags
-}
-
-resource "azurerm_storage_share" "func_content_share" {
-  name               = lower("func-xdrivecleanup-${var.prefix}-${var.location_short}-001")
-  storage_account_id = azurerm_storage_account.func_backend.id
-  quota              = 5
 }
 
 # Azure Function App
