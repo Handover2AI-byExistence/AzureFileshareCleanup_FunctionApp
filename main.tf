@@ -142,6 +142,7 @@ resource "azurerm_windows_function_app" "cleanup_func" {
   depends_on = [
     azurerm_storage_share.func_content_share,
     azurerm_private_endpoint.func_backend_pe,
-    azurerm_private_dns_zone_virtual_network_link.vnet_links
+    azurerm_private_dns_zone_virtual_network_link.vnet_links,
+    azurerm_storage_account_network_rules.func_backend_fw
   ]
 }
