@@ -3,6 +3,8 @@ data "azurerm_private_dns_zone" "dns_zones" {
   provider            = azurerm.connectivity
   name                = each.value
   resource_group_name = var.dns_zone_rg
+
+  depends_on = [azurerm_azurerm_private_dns_zone.cleanup_zones]
 }
 
 # ---------------------------------------------------------------------------
