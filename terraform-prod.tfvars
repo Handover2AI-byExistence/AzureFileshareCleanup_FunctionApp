@@ -20,6 +20,7 @@ virtual_network_id = "Fill the value here"                    # Resource ID of t
 pesubnet_id        = "Fill in the value here"                 # Resource ID of the private endpoint subnet, where function app private endpoints will be created
 func_subnet_range  = ["Fill the value here"]                  # IP range for dedicated subnet of function app
 func_snet          = "snet-[Fill the value here]"             # Name for dedicated subnet of function app
+allow_list_ip      = ["Fill the value here", "..."]           # You can add your IP address to allowlist
 
 # DNS Objects
 dns_zone_rg = "Fill the value here"                           # Private DNS zones resource group name
