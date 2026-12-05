@@ -120,16 +120,16 @@ resource "azurerm_windows_function_app" "cleanup_func" {
   }
 
   app_settings = {
-    "WEBSITE_RUN_FROM_PACKAGE"              = "1"
-    "WEBSITE_VNET_ROUTE_ALL"                = "1"
-    "WEBSITE_CONTENTOVERVNET"               = "1"
-    "WEBSITE_DNS_SERVER"                    = "168.63.129.16"
-    "AzureWebJobsStorage__accountName"      = azurerm_storage_account.func_backend.name
-    "AzureWebJobsStorage__credential"       = "managedidentity"
-    "AzureWebJobsStorage__clientId"         = azurerm_user_assigned_identity.func_uami.client_id
+    "WEBSITE_RUN_FROM_PACKAGE"                 = "1"
+    "WEBSITE_VNET_ROUTE_ALL"                   = "1"
+    "WEBSITE_CONTENTOVERVNET"                  = "1"
+    "WEBSITE_DNS_SERVER"                       = "168.63.129.16"
+    "AzureWebJobsStorage__accountName"         = azurerm_storage_account.func_backend.name
+    "AzureWebJobsStorage__credential"          = "managedidentity"
+    "AzureWebJobsStorage__clientId"            = azurerm_user_assigned_identity.func_uami.client_id
     "WEBSITE_CONTENTAZUREFILECONNECTIONSTRING" = azurerm_storage_account.func_backend.primary_connection_string
-    "WEBSITE_CONTENTSHARE"                  = lower(local.func_app_name)
-    "APPLICATIONINSIGHTS_CONNECTION_STRING" = azurerm_application_insights.func_appins.connection_string
+    "WEBSITE_CONTENTSHARE"                     = lower(local.func_app_name)
+    "APPLICATIONINSIGHTS_CONNECTION_STRING"    = azurerm_application_insights.func_appins.connection_string
 
     # Parameters read dynamically by run.ps1
     "TARGET_STORAGE_ACCOUNT" = var.target_storage_account_name
