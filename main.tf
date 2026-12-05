@@ -94,8 +94,9 @@ resource "azurerm_windows_function_app" "cleanup_func" {
   storage_account_name          = azurerm_storage_account.func_backend.name
   storage_uses_managed_identity = true
 
-  virtual_network_subnet_id = azurerm_subnet.funcsubnet.id
-  https_only                = true
+  public_network_access_enabled = false
+  virtual_network_subnet_id     = var.funcsubnet_id
+  https_only                    = true
 
   # Automatically packages and deploys the PowerShell script folder
   zip_deploy_file = data.archive_file.func_zip.output_path
@@ -114,27 +115,27 @@ resource "azurerm_windows_function_app" "cleanup_func" {
     ip_restriction_default_action = "Deny"
 
     application_stack {
-      powershell_core_version = "7.4"
+      powershell_core_version = "7.6"
     }
   }
 
   app_settings = {
-    "WEBSITE_RUN_FROM_PACKAGE"                 = "1"
-    "WEBSITE_VNET_ROUTE_ALL"                   = "1"
-    "WEBSITE_DNS_SERVER"                       = "168.63.129.16"
-    "AzureWebJobsStorage__accountName"         = azurerm_storage_account.func_backend.name
-    "AzureWebJobsStorage__credential"          = "managedidentity"
-    "AzureWebJobsStorage__clientId"            = azurerm_user_assigned_identity.func_uami.client_id
-    "WEBSITE_CONTENTAZUREFILECONNECTIONSTRING" = azurerm_storage_account.func_backend.primary_connection_string
-    "WEBSITE_CONTENTSHARE"                     = lower(local.func_app_name)
-    "WEBSITE_CONTENTAZUREFILE_ACCOUNTNAME"     = azurerm_storage_account.func_backend.name
-    "WEBSITE_CONTENTAZUREFILE_CLIENTID"        = azurerm_user_assigned_identity.func_uami.client_id
-    "WEBSITE_CONTENTAZUREFILE_CREDENTIAL"      = "managedidentity"
-    "APPLICATIONINSIGHTS_CONNECTION_STRING"    = azurerm_application_insights.func_appins.connection_string
+    "WEBSITE_RUN_FROM_PACKAGE"              = "1"
+    "WEBSITE_VNET_ROUTE_ALL"                = "1"
+    "WEBSITE_CONTENTOVERVNET"               = "1"
+    "WEBSITE_DNS_SERVER"                    = "168.63.129.16"
+    "AzureWebJobsStorage__accountName"      = azurerm_storage_account.func_backend.name
+    "AzureWebJobsStorage__credential"       = "managedidentity"
+    "AzureWebJobsStorage__clientId"         = azurerm_user_assigned_identity.func_uami.client_id
+    "WEBSITE_CONTENTSHARE"                  = lower(local.func_app_name)
+    "WEBSITE_CONTENTAZUREFILE_ACCOUNTNAME"  = azurerm_storage_account.func_backend.name
+    "WEBSITE_CONTENTAZUREFILE_CLIENTID"     = azurerm_user_assigned_identity.func_uami.client_id
+    "WEBSITE_CONTENTAZUREFILE_CREDENTIAL"   = "managedidentity"
+    "APPLICATIONINSIGHTS_CONNECTION_STRING" = azurerm_application_insights.func_appins.connection_string
 
     # Parameters read dynamically by run.ps1
-    "TARGET_STORAGE_ACCOUNT" = var.target_storage_account_name
-    "TARGET_FILE_SHARES"     = join(",", var.target_file_share_names)
+    "TARGET_STORAGE_ACCOUNT" = var.partners_storage_account_name
+    "TARGET_FILE_SHARES"     = join(",", var.partners_file_share_names)
     "TARGET_CUTOFF_HOURS"    = tostring(var.cutoff_hours)
     "UAMI_CLIENT_ID"         = azurerm_user_assigned_identity.func_uami.client_id
   }
