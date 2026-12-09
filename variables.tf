@@ -94,12 +94,12 @@ variable "tags" {
   type        = map(string)
   description = "Specify tags to add to \"core\" resources."
   default = {
-    Confidentiality = "<Confidentiality level>"              # To be filled
-    CreatedBy       = "<Email address>"                      # To be filled
-    CreatedWith     = "Terraform"                            # To be filled
+    Confidentiality = "<Confidentiality level>" # To be filled
+    CreatedBy       = "<Email address>"         # To be filled
+    CreatedWith     = "Terraform"               # To be filled
     #Environment    = "<DEV> or <PROD>"                      # To be filled
-    ManagedBy       = "<Email address>"                      # To be filled
-    TaggingVersion  = "<v*.*>"                               # To be filled
+    ManagedBy      = "<Email address>" # To be filled
+    TaggingVersion = "<v*.*>"          # To be filled
   }
 }
 
@@ -120,7 +120,7 @@ variable "target_storage_account_name" {
 
 variable "target_file_share_names" {
   type        = list(string)
-  description = "Names of the target file share (where cleanup is to be performed)
+  description = "Names of the target file share (where cleanup is to be performed)"
 }
 
 variable "cutoff_hours" {

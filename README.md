@@ -1,6 +1,6 @@
-# AzureFileshareCleanup_FunctionApp
+# 🧹 AzureFileshareCleanup_FunctionApp
 
-## Summary
+## 📋 Summary
 
 This project deploys an Azure Function App that automatically cleans up old files from selected Azure File Shares. The function runs once per day at 02:00 and, by default, deletes files whose last-modified time is more than 24 hours old. The cutoff is configurable.
 
@@ -8,7 +8,7 @@ The Function App runs PowerShell 7.6 on a Windows Elastic Premium EP1 plan. It u
 
 > **Warning:** This is a deletion job. Every file older than the configured cutoff in each configured share is eligible for deletion. Test with non-production shares and verify the target account, share names, and cutoff before applying the configuration.
 
-## How it works
+## ⚙️ How it works
 
 1. The timer trigger starts the function daily at 02:00, as configured in `functionapp/NightlyFileCleanup/function.json`.
 2. The script obtains a storage access token using the Function App's user-assigned managed identity.
@@ -17,7 +17,7 @@ The Function App runs PowerShell 7.6 on a Windows Elastic Premium EP1 plan. It u
 
 The default cutoff is 24 hours. Change `cutoff_hours` in the Terraform variables file to use a different age threshold.
 
-## Architecture and access
+## 🏗️ Architecture and access
 
 Terraform provisions the Function App, its Elastic Premium plan, a user-assigned managed identity, a supporting storage account, private endpoints, private DNS zones and virtual network links, and Application Insights. It also creates a subnet for Function App virtual network integration and uses the configured Log Analytics workspace.
 
@@ -25,7 +25,7 @@ The managed identity is assigned **Storage File Data Privileged Contributor** on
 
 The function's access to the target shares uses managed identity authentication rather than a storage account key. Note that the supporting Function App storage account is configured separately: the Function App settings include a content-share connection string, and shared-key access is enabled for that account. The Function App itself has public network access disabled; the supporting storage account has a firewall and private endpoints configured.
 
-## Prerequisites
+## ✅ Prerequisites
 
 - Terraform CLI and Azure CLI.
 - An Azure identity that Terraform and Azure CLI can use, with permissions to create the configured resources, assign roles, configure networking and DNS, and deploy the Function App package.
@@ -35,7 +35,7 @@ The function's access to the target shares uses managed identity authentication 
 - A Log Analytics workspace for Application Insights.
 - A Terraform state storage account, container, and resource group for the backend configuration.
 
-## Configuration
+## 🔧 Configuration
 
 The supplied `terraform-prod.tfvars` and `backend-prod.tfvars` files contain example values and placeholders. Replace them with values for your environment before deploying:
 
@@ -44,7 +44,7 @@ The supplied `terraform-prod.tfvars` and `backend-prod.tfvars` files contain exa
 
 Keep environment-specific values out of source control. The repository's `.gitignore` excludes Terraform variable files and state files; check your Git status before committing configuration changes.
 
-## Deployment caveats and action items
+## ⚠️ Deployment caveats and action items
 
 Review these items before deploying to a production environment:
 
@@ -54,7 +54,7 @@ Review these items before deploying to a production environment:
 - **Supporting storage account access:** The Function App's content-share setting uses a connection string, and shared-key access is enabled on the supporting storage account. Confirm that this is acceptable under your security requirements; if not, evaluate an identity-based alternative and test the Function App content-share configuration before changing it.
 - **Cleanup scope:** Start with non-production shares, confirm the target account and share names, and choose a cutoff that won't remove needed files. Confirm your backup, retention, or recovery procedures before enabling scheduled cleanup.
 
-## Deployment
+## 🚀 Deployment
 
 Run these commands from the project directory after completing the configuration above and authenticating with Azure CLI:
 
@@ -68,7 +68,7 @@ terraform apply -var-file=terraform-prod.tfvars
 
 Review the plan carefully, especially the target storage account, file shares, role assignments, and network changes, before applying. Terraform packages the contents of `functionapp/` and deploys the ZIP package using Azure CLI.
 
-## Alternative implementations
+## 🔗 Alternative implementations
 
 These related projects address the same Azure File Share cleanup task using different approaches:
 
@@ -77,7 +77,7 @@ These related projects address the same Azure File Share cleanup task using diff
 
 This project makes Azure Files REST requests authenticated with a managed identity and provisions the Function App and its supporting Azure infrastructure with Terraform.
 
-## Directory and file structure
+## 📁 Directory and file structure
 
 ```text
 AzureFileshareCleanup_FunctionApp/
@@ -108,10 +108,10 @@ AzureFileshareCleanup_FunctionApp/
         └── run.ps1
 ```
 
-## Contributing
+## 🤝 Contributing
 
 Please read [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines. All contributors are expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-## Author
+## ✍️ Author
 
 Created and maintained by **Handover2AI-byExistence**. If you find this useful, please star the repository or open an issue with suggestions.

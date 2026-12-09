@@ -4,7 +4,7 @@ data "azurerm_private_dns_zone" "dns_zones" {
   name                = each.value
   resource_group_name = var.dns_zone_rg
 
-  depends_on = [azurerm_azurerm_private_dns_zone.cleanup_zones]
+  depends_on = [azurerm_private_dns_zone.cleanup_zones]
 }
 
 # ---------------------------------------------------------------------------
