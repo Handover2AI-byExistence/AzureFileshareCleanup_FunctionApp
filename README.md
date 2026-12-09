@@ -1,30 +1,86 @@
 # AzureFileshareCleanup_FunctionApp
 
-
 ## Summary
 
-Adds a fully private, automated Azure Function App (PowerShell 7.4 on an Elastic Premium EP1 plan) to run a nightly cleanup routine on the AVD Partners Azure File Shares (X: drive), purging files older than 24 hours without relying on storage account access keys or public network exposure.
+This project deploys an Azure Function App that automatically cleans up old files from selected Azure File Shares. The function runs once per day at 02:00 and, by default, deletes files whose last-modified time is more than 24 hours old. The cutoff is configurable.
 
-## Key Changes
+The Function App runs PowerShell 7.6 on a Windows Elastic Premium EP1 plan. It uses a user-assigned managed identity to authenticate requests to the **target** Azure Storage account, and Terraform configures virtual network integration and private endpoints for the Function App and its supporting storage.
 
----
+> **Warning:** This is a deletion job. Every file older than the configured cutoff in each configured share is eligible for deletion. Test with non-production shares and verify the target account, share names, and cutoff before applying the configuration.
 
-* **New `modules/cleanup` Module:**
-  * **Compute & Identity:** Provisions a User-Assigned Managed Identity (`id-func-xdrivecleanup-*`), an Elastic Premium `EP1` Windows App Service Plan, and a `PowerShell 7.6` Function App (`func-xdrivecleanup-<prefix>-<suffix>`) configured with `public_network_access_enabled = false`, `ip_restriction_default_action = "Deny"`, `WEBSITE_CONTENTOVERVNET = 1`, and VNet-all outbound routing.
-  * **Private Networking, Storage & DNS (`dns.tf`, `main.tf`):** Creates the missing Hub Private DNS Zones (`privatelink.queue.core.windows.net`, `privatelink.table.core.windows.net`, and `privatelink.azurewebsites.net`) and links `blob`, `queue`, `table`, and `sites` to the AVD spoke VNet. Provisions a backend utility storage account secured via network rules (`default_action = "Deny"`, `bypass = ["AzureServices", "Metrics", "Logging"]`, and `allow_list_ip`) with private endpoints for `blob`, `file`, `queue`, and `table`, pre-creates the Function App content share (`azurerm_storage_share.func_content_share`) and release container (`function-releases`) via ARM, and adds an inbound `sites` private endpoint for the Function App.
-  * **RBAC & Monitoring:** Grants `Storage File Data Privileged Contributor` on the Partners storage account and `Blob`/`Queue`/`Table`/`File` data roles on the backend storage account to the User-Assigned Managed Identity. Connects Application Insights to the existing centralized Log Analytics Workspace in the management subscription.
-  * **Automated Private Zip Packaging (`functionapp/`):** Uses `archive_file` and `terraform_data` to package and upload the zero-dependency `NightlyFileCleanup` timer trigger (`0 0 2 * * *` UTC) to private blob storage, mounted over the private endpoint via `WEBSITE_RUN_FROM_PACKAGE` and `WEBSITE_RUN_FROM_PACKAGE_BLOB_MI_RESOURCE_ID` (authenticating via Managed Identity REST tokens and querying Azure Files with `include=Timestamps`).
-* **Network Updates (`modules/network`):**
-  * Splits the existing `/26` session-host subnet range in Pre-Prod (`100.64.65.0/27`) and Prod (`100.64.68.0/27`) to carve out a dedicated `/27` delegated subnet (`Microsoft.Web/serverFarms`) for Function App outbound VNet integration, ordered via `depends_on` to avoid CIDR overlap during in-place updates.
-* **Storage Updates (`modules/storage`):**
-  * Updates `azurerm_private_dns_zone_virtual_network_link.filelink` in `afstorage.tf` to use `private_dns_zone_id` for `azurerm` v4.x provider compatibility, and exports Partners storage account outputs in `output.tf`.
-* **Root Configuration & Hygiene:**
-  * Wires `module "cleanup"` into `main.tf`, targeting the Partners storage account shares (`avd-share` and partner shares).
-  * Updates `terraform-pre-prod.tfvars` and `terraform-prod.tfvars`, and ignores `modules/cleanup/builds/` in `.gitignore`.
+## How it works
 
-## Cleanup module directory and file structure
+1. The timer trigger starts the function daily at 02:00, as configured in `functionapp/NightlyFileCleanup/function.json`.
+2. The script obtains a storage access token using the Function App's user-assigned managed identity.
+3. It recursively lists files in each configured Azure File Share, handling paginated results.
+4. It deletes files whose `Last-Modified` timestamp is earlier than the cutoff. Directories are traversed; the script does not explicitly delete directories.
+
+The default cutoff is 24 hours. Change `cutoff_hours` in the Terraform variables file to use a different age threshold.
+
+## Architecture and access
+
+Terraform provisions the Function App, its Elastic Premium plan, a user-assigned managed identity, a supporting storage account, private endpoints, private DNS zones and virtual network links, and Application Insights. It also creates a subnet for Function App virtual network integration and uses the configured Log Analytics workspace.
+
+The managed identity is assigned **Storage File Data Privileged Contributor** on the target storage account so the function can list and delete files. It also receives data-plane roles on the supporting storage account.
+
+The function's access to the target shares uses managed identity authentication rather than a storage account key. Note that the supporting Function App storage account is configured separately: the Function App settings include a content-share connection string, and shared-key access is enabled for that account. The Function App itself has public network access disabled; the supporting storage account has a firewall and private endpoints configured.
+
+## Prerequisites
+
+- Terraform CLI and Azure CLI.
+- An Azure identity that Terraform and Azure CLI can use, with permissions to create the configured resources, assign roles, configure networking and DNS, and deploy the Function App package.
+- Access to the subscriptions and resource groups specified in the Terraform variables, including the network, connectivity, and management resources.
+- A virtual network, a private-endpoint subnet, and an address range available for the Function App integration subnet.
+- The target storage account and Azure File Shares to clean up.
+- A Log Analytics workspace for Application Insights.
+- A Terraform state storage account, container, and resource group for the backend configuration.
+
+## Configuration
+
+The supplied `terraform-prod.tfvars` and `backend-prod.tfvars` files contain example values and placeholders. Replace them with values for your environment before deploying:
+
+- `terraform-prod.tfvars` configures the Azure region, subscription and tenant IDs, resource groups, network and DNS settings, Log Analytics workspace, target storage account and share names, and cleanup cutoff.
+- `backend-prod.tfvars` configures the remote Terraform state backend. The backend storage account and container must already exist.
+
+Keep environment-specific values out of source control. The repository's `.gitignore` excludes Terraform variable files and state files; check your Git status before committing configuration changes.
+
+## Deployment caveats and action items
+
+Review these items before deploying to a production environment:
+
+- **AzureRM partner ID:** `provider.tf` currently contains a sample `partner_id`. Replace it with a valid partner ID if your organization uses one; otherwise remove the setting. The sample value is invalid and causes `terraform validate` to fail.
+- **Private DNS zone ownership:** Terraform declares the private DNS zones as resources and also reads them through data sources. Confirm that the configured connectivity subscription and DNS resource group are intended to be managed by this Terraform state. If the zones already exist and are managed elsewhere, coordinate with the DNS owner and either import them into this state or update the configuration to look them up without attempting to create them.
+- **DNS link drift:** The virtual network link resource ignores all changes after creation. If the linked VNet or link settings change, Terraform will not reconcile those changes automatically. Review whether that behavior is appropriate for your environment.
+- **Supporting storage account access:** The Function App's content-share setting uses a connection string, and shared-key access is enabled on the supporting storage account. Confirm that this is acceptable under your security requirements; if not, evaluate an identity-based alternative and test the Function App content-share configuration before changing it.
+- **Cleanup scope:** Start with non-production shares, confirm the target account and share names, and choose a cutoff that won't remove needed files. Confirm your backup, retention, or recovery procedures before enabling scheduled cleanup.
+
+## Deployment
+
+Run these commands from the project directory after completing the configuration above and authenticating with Azure CLI:
+
+```bash
+az login
+terraform init -backend-config=backend-prod.tfvars
+terraform validate
+terraform plan -var-file=terraform-prod.tfvars
+terraform apply -var-file=terraform-prod.tfvars
+```
+
+Review the plan carefully, especially the target storage account, file shares, role assignments, and network changes, before applying. Terraform packages the contents of `functionapp/` and deploys the ZIP package using Azure CLI.
+
+## Alternative implementations
+
+These related projects address the same Azure File Share cleanup task using different approaches:
+
+- [AzureFileshareCleanup_AccessKey](https://github.com/Handover2AI-byExistence/AzureFileshareCleanup_AccessKey) uses storage account access keys.
+- [AzureFileshareCleanup_REST-API](https://github.com/Handover2AI-byExistence/AzureFileshareCleanup_REST-API) uses a REST API-based approach.
+
+This project makes Azure Files REST requests authenticated with a managed identity and provisions the Function App and its supporting Azure infrastructure with Terraform.
+
+## Directory and file structure
+
 ```text
-root
+AzureFileshareCleanup_FunctionApp/
 ├── .gitignore
 ├── CODE_OF_CONDUCT.md
 ├── CONTRIBUTING.md
@@ -44,23 +100,18 @@ root
 ├── variables.tf
 └── functionapp/
     ├── host.json
-    ├── requirements.psd1
     ├── profile.ps1
+    ├── requirements.psd1
     └── NightlyFileCleanup/
         ├── function.json
-        ├── README.md
+        ├── readme.md
         └── run.ps1
 ```
----
 
-## 🤝 Contributing
-Please read [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines on how to contribute.  
-We expect all contributors to follow our [Code of Conduct](CODE_OF_CONDUCT.md).
+## Contributing
 
----
+Please read [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines. All contributors are expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-## ✍️ Author
-Created and maintained by **Handover2AI-byExistence**.   
-If you find this useful, feel free to star ⭐ the repo or open issues for improvements.
+## Author
 
----
+Created and maintained by **Handover2AI-byExistence**. If you find this useful, please star the repository or open an issue with suggestions.
