@@ -170,3 +170,50 @@ resource "terraform_data" "deploy_func_zip" {
     azurerm_private_dns_zone_virtual_network_link.vnet_links
   ]
 }
+
+# The following block is an alternative deployment method using local-exec with PowerShell.
+/*
+  provisioner "local-exec" {
+    interpreter = ["pwsh", "-Command"]
+    command     = <<-EOT
+      $ErrorActionPreference = "Stop"
+      $sub = "${split("/", azurerm_resource_group.cleanup_rg.id)[2]}"
+      $rg  = "${azurerm_resource_group.cleanup_rg.name}"
+      $sa  = "${azurerm_storage_account.func_backend.name}"
+      $app = "${azurerm_windows_function_app.cleanup_func.name}"
+      $zip = "${data.archive_file.func_zip.output_path}"
+
+      try {
+        az storage account update --subscription $sub --resource-group $rg --name $sa --default-action Allow --only-show-errors | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+          Write-Error "Failed to temporarily allow network access on $sa (exit code $LASTEXITCODE)."
+          exit $LASTEXITCODE
+        }
+
+        Start-Sleep -Seconds 5
+
+        az storage blob upload --subscription $sub --account-name $sa --container-name "function-releases" --name "XDriveCleanup-${var.prefix}.zip" --file $zip --overwrite --auth-mode key --only-show-errors
+        if ($LASTEXITCODE -ne 0) {
+          Write-Error "Failed to upload $zip to $sa/function-releases (exit code $LASTEXITCODE)."
+          exit $LASTEXITCODE
+        }
+
+        az functionapp restart --subscription $sub --resource-group $rg --name $app --only-show-errors
+        if ($LASTEXITCODE -ne 0) {
+          Write-Error "Failed to restart Function App $app (exit code $LASTEXITCODE)."
+          exit $LASTEXITCODE
+        }
+      } finally {
+        az storage account update --subscription $sub --resource-group $rg --name $sa --default-action Deny --only-show-errors | Out-Null
+      }
+    EOT
+  }
+
+  depends_on = [
+    azurerm_storage_container.func_releases,
+    azurerm_windows_function_app.cleanup_func,
+    azurerm_private_endpoint.func_backend_pe,
+    azurerm_storage_account_network_rules.func_backend_fw,
+    azurerm_role_assignment.backend_blob_owner
+  ]
+  */

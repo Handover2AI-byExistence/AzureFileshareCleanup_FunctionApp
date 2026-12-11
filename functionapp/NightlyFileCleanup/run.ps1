@@ -3,9 +3,9 @@ param($Timer)
 
 # Parameters read dynamically from Function App Environment Variables
 $storageAccount = $env:TARGET_STORAGE_ACCOUNT
-$fileShares     = ($env:TARGET_FILE_SHARES -split ',') | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne "" }
-$cutoffHours    = [int]$env:TARGET_CUTOFF_HOURS
-$clientId       = $env:UAMI_CLIENT_ID
+$fileShares = ($env:TARGET_FILE_SHARES -split ',') | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne "" }
+$cutoffHours = [int]$env:TARGET_CUTOFF_HOURS
+$clientId = $env:UAMI_CLIENT_ID
 
 # 1. Zero-Dependency Token Acquisition via User-Assigned Managed Identity
 function Get-ManagedIdentityToken {
@@ -24,7 +24,8 @@ function Get-ManagedIdentityToken {
     try {
         $response = Invoke-RestMethod -Method Get -Uri $tokenUrl -Headers $headers -ErrorAction Stop
         return $response.access_token
-    } catch {
+    }
+    catch {
         $errDetail = $_.ErrorDetails.Message
         throw "Failed to acquire Managed Identity token: $($_.Exception.Message) | Details: $errDetail"
     }
@@ -65,7 +66,8 @@ function Invoke-FileList {
         if ($raw -is [System.Xml.XmlDocument]) { return $raw }
         $clean = ([string]$raw).Trim() -replace "^ï»¿", "" -replace "^[^<]+", ""
         return [xml]$clean
-    } catch {
+    }
+    catch {
         Write-Error "Failed to list directory '$shareName/$dirPath': $($_.Exception.Message)"
         return $null
     }
@@ -86,7 +88,37 @@ function Remove-AzureFile {
     try {
         Invoke-RestMethod -Method Delete -Uri $url -Headers $h -ErrorAction Stop
         Write-Information "DELETED: [$shareName] $filePath" -InformationAction Continue
-    } catch {
+    }
+    catch {
+        if ($_.Exception.Response.StatusCode.value__ -eq 409) {
+            try {
+                $propHeaders = @{
+                    "Authorization"             = "Bearer $bearerToken"
+                    "x-ms-version"              = "2023-08-03"
+                    "x-ms-date"                 = (Get-Date).ToUniversalTime().ToString("R")
+                    "x-ms-file-request-intent"  = "backup"
+                    "x-ms-file-attributes"      = "None"
+                    "x-ms-file-permission"      = "Preserve"
+                    "x-ms-file-creation-time"   = "Preserve"
+                    "x-ms-file-last-write-time" = "Preserve"
+                }
+                Invoke-RestMethod -Method Put -Uri "$url`?comp=properties" -Headers $propHeaders -ErrorAction Stop | Out-Null
+
+                $retryHeaders = @{
+                    "Authorization"            = "Bearer $bearerToken"
+                    "x-ms-version"             = "2023-08-03"
+                    "x-ms-date"                = (Get-Date).ToUniversalTime().ToString("R")
+                    "x-ms-file-request-intent" = "backup"
+                }
+                Invoke-RestMethod -Method Delete -Uri $url -Headers $retryHeaders -ErrorAction Stop | Out-Null
+                Write-Information "CLEARED READONLY & DELETED: [$shareName] $filePath" -InformationAction Continue
+                return
+            }
+            catch {
+                Write-Error "Failed to delete read-only file [$shareName] ${filePath}. Error: $($_.Exception.Message)"
+                return
+            }
+        }
         Write-Error "Failed to delete [$shareName] ${filePath}. Error: $($_.Exception.Message)"
     }
 }
@@ -123,14 +155,15 @@ foreach ($share in $fileShares) {
                 foreach ($f in $fileNodes) {
                     $fileName = $f.SelectSingleNode("Name").InnerText
                     $fullPath = if ([string]::IsNullOrEmpty($dir)) { $fileName } else { "$dir/$fileName" }
-                    $lmNode   = $f.SelectSingleNode("Properties/Last-Modified")
+                    $lmNode = $f.SelectSingleNode("Properties/Last-Modified")
                     
                     if ($lmNode -and -not [string]::IsNullOrEmpty($lmNode.InnerText)) {
                         $parsedUtc = [DateTime]::Parse($lmNode.InnerText).ToUniversalTime()
                         if ($parsedUtc -lt $cutoffUtc) {
                             Remove-AzureFile -shareName $share -filePath $fullPath
                         }
-                    } else {
+                    }
+                    else {
                         Write-Warning "No Last-Modified timestamp returned for: [$share] $fullPath"
                     }
                 }
